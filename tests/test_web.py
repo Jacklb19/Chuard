@@ -28,6 +28,8 @@ def test_individual_prediction_is_invalidated_on_edit_and_services_stay_coherent
     result = app.session_state["individual_result"].iloc[0]
     assert 0 <= result.churn_probability <= 1
     assert len(result.top_factors) == 5
+    assert any("Alerta de revisión" in item.value for item in app.markdown)
+    assert any("sin un plazo futuro validado" in item.value for item in app.caption)
     app.number_input(key="individual_MonthlyCharges").set_value(101.0).run()
     assert "individual_result" not in app.session_state
     app.selectbox(key="individual_InternetService").select("No").run()

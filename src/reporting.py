@@ -187,10 +187,18 @@ def generate_frozen_reports(
     evaluation_dir: Path = EVALUATION_REPORT_DIR,
     explanation_dir: Path = EXPLANATION_REPORT_DIR,
     global_rows: int = SHAP_MAX_GLOBAL_ROWS,
+    aggregate_only: bool = False,
 ) -> dict:
-    """Reproduce validación; prueba solo se lee del reporte verificado existente."""
+    """Reproduce validation and summarize the existing reserved test report."""
     if not 1 <= global_rows <= SHAP_MAX_GLOBAL_ROWS:
         raise ValueError(f"La muestra SHAP debe tener entre 1 y {SHAP_MAX_GLOBAL_ROWS} filas.")
+    metrics_path = evaluation_dir.parent / "metricas_modelos.csv"
+    if aggregate_only:
+        for directory in (evaluation_dir, explanation_dir):
+            if directory.exists() and any(directory.iterdir()):
+                raise FileExistsError("Usa directorios vacíos para la salida agregada.")
+        if metrics_path.exists():
+            raise FileExistsError("La tabla de métricas ya existe en el destino agregado.")
     bundle, meta = resources.bundle, resources.manifest
     sample = resources.training.sample(
         n=min(global_rows, len(resources.training)), random_state=RANDOM_STATE
@@ -205,9 +213,10 @@ def generate_frozen_reports(
     _assert_metrics(metrics, meta["metrics"]["validation"])
     evaluation_dir.mkdir(parents=True, exist_ok=True)
     save_comparison(resources.comparison, evaluation_dir / "comparacion_validacion.png")
-    pd.DataFrame({"target": y, "churn_probability": probabilities}).to_csv(
-        evaluation_dir / "probabilidades_validacion_ganador.csv", index=False
-    )
+    if not aggregate_only:
+        pd.DataFrame({"target": y, "churn_probability": probabilities}).to_csv(
+            evaluation_dir / "probabilidades_validacion_ganador.csv", index=False
+        )
     save_roc_curves(
         {bundle["model_name"]: (y, probabilities)},
         evaluation_dir / "roc_ganador_validacion.png",
@@ -242,11 +251,11 @@ def generate_frozen_reports(
     table.insert(0, "particion", "validacion")
     table = table.drop(columns=["provisional_winner"], errors="ignore")
     table["ganador_congelado"] = table["candidato"].eq(meta["model_name"])
-    table.to_csv(evaluation_dir.parent / "metricas_modelos.csv", index=False)
+    table.to_csv(metrics_path, index=False)
     started = time.perf_counter()
     result = get_explanation_service(bundle).explain(sample)
     elapsed = time.perf_counter() - started
-    shap_metadata = save_explanation_plots(result, explanation_dir)
+    shap_metadata = save_explanation_plots(result, explanation_dir, aggregate_only=aggregate_only)
     reconstructed = result.values.sum(axis=1).to_numpy() + result.base_values
     error = float(np.max(np.abs(reconstructed - result.probabilities)))
     if error > SHAP_ADDITIVITY_ATOL:
@@ -263,12 +272,13 @@ def generate_frozen_reports(
         )
         if individual["top_factors"].iloc[0] != scored["top_factors"].iloc[position]:
             raise ValueError("Las explicaciones individual/lote no coinciden.")
-    pd.DataFrame(result.factors(0)).to_csv(
-        explanation_dir / "factores_individuales.csv", index=False
-    )
-    sample["customerID"].reset_index(drop=True).to_csv(
-        explanation_dir / "clientes_muestra.csv", index=False
-    )
+    if not aggregate_only:
+        pd.DataFrame(result.factors(0)).to_csv(
+            explanation_dir / "factores_individuales.csv", index=False
+        )
+        sample["customerID"].reset_index(drop=True).to_csv(
+            explanation_dir / "clientes_muestra.csv", index=False
+        )
     record = {
         "model_name": bundle["model_name"],
         "model_sha256": meta["model_sha256"],
@@ -301,13 +311,30 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--restore-splits", action="store_true")
     parser.add_argument("--global-rows", type=int, default=SHAP_MAX_GLOBAL_ROWS)
+    parser.add_argument("--aggregate-only", action="store_true", help="Omite resultados por fila.")
+    parser.add_argument("--output-dir", type=Path, help="Directorio nuevo para la salida agregada.")
     args = parser.parse_args()
+    if args.aggregate_only != (args.output_dir is not None):
+        parser.error("Usa --aggregate-only y --output-dir juntos.")
     if args.restore_splits:
+        if args.aggregate_only:
+            parser.error("--restore-splits restaura el manifiesto en una operación separada.")
         print(restore_splits(RAW_DATA_PATH, MODEL_MANIFEST_PATH, SPLIT_MANIFEST_PATH))
         return
-    record = generate_frozen_reports(load_frozen_resources(), global_rows=args.global_rows)
+    options = {}
+    if args.aggregate_only:
+        if args.output_dir.exists():
+            parser.error("--output-dir debe indicar una ruta nueva.")
+        options = {
+            "evaluation_dir": args.output_dir / "evaluation",
+            "explanation_dir": args.output_dir / "explain",
+            "aggregate_only": True,
+        }
+    record = generate_frozen_reports(
+        load_frozen_resources(), global_rows=args.global_rows, **options
+    )
     print(json.dumps(record, ensure_ascii=False, indent=2))
-    print(f"Resultados locales: {PROJECT_ROOT / 'reports'}")
+    print(f"Resultados locales: {args.output_dir or PROJECT_ROOT / 'reports'}")
 
 
 if __name__ == "__main__":

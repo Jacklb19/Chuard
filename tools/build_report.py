@@ -308,6 +308,17 @@ def build_report(destination: Path, application_url: str | None) -> None:
         "XGBoost sin derivadas; su recall de validación es 0,824, AUC 0,856 y "
         "umbral 0,25. No es una selección retrospectiva con la prueba final."
     )
+    comparison = {row["candidate"]: row for row in candidates}
+    forest = comparison["random_forest__sin_derivadas"]
+    winner = comparison["xgboost__sin_derivadas"]
+    extra_detected = int(winner["true_positives"]) - int(forest["true_positives"])
+    extra_alerts = int(winner["false_positives"]) - int(forest["false_positives"])
+    paragraph(
+        f"A sus umbrales respectivos, XGBoost detectó {extra_detected} abandonos más "
+        f"que Random Forest y generó {extra_alerts} falsas alertas adicionales. "
+        "Al comparar modelos para una campaña, conviene fijar primero el mismo cupo "
+        "o costo de contacto."
+    )
     paragraph(
         "<b>Configuración ganadora.</b> 200 árboles, profundidad 6, learning_rate=0,01, "
         "subsample=0,7 y scale_pos_weight=2,769. Calibración sigmoid, cinco folds, "
@@ -326,12 +337,15 @@ def build_report(destination: Path, application_url: str | None) -> None:
         [WIDTH / 5] * 5,
     )
     image("reports/evaluation/matriz_prueba_final_guardada.png", 300)
+    detected = int(test["true_positives"])
+    missed = int(test["false_negatives"])
+    false_alerts = int(test["false_positives"])
     paragraph(
-        "De 374 abandonos, se detectan 300 y se omiten 74. De 1.035 permanencias, "
-        "745 se clasifican correctamente y 290 reciben una alerta falsa. Precision "
-        "0,508 implica que alrededor de la mitad de las alertas positivas son "
-        "abandonos observados. Una campaña debe considerar el costo de contactar "
-        "y de no detectar, sin asumir que todos los clientes señalados abandonarán."
+        f"El punto de operación emitió {detected + false_alerts} alertas de revisión. "
+        f"Detectó {detected} de {detected + missed} abandonos observados y generó "
+        f"{false_alerts} falsas alertas. Quedaron {missed} abandonos sin detectar. "
+        "La alerta señala perfiles para revisión. La estimación se basa en la muestra "
+        "histórica y carece de un plazo futuro validado."
     )
     paragraph(
         f"Average Precision {float(test['average_precision']):.3f}; "
@@ -441,14 +455,14 @@ def build_report(destination: Path, application_url: str | None) -> None:
     image("reports/application/prediccion.jpg", 245)
     paragraph(
         "Ejemplo ficticio DEMO-INDIVIDUAL: probabilidad estimada 72,2%, "
-        "riesgo alto y decisión de abandono al umbral 25%. No es una predicción "
+        "riesgo alto y alerta de revisión al umbral 25%. No es una predicción "
         "sobre una persona real ni una medición de desempeño del modelo.",
         "SmallChuard",
     )
 
     section("09", "Verificación, reproducción y demostración")
     paragraph(
-        "<b>Verificación integrada.</b> 103 pruebas pasan, incluidas entrada inválida, "
+        "<b>Verificación integrada.</b> La suite incluye casos de entrada inválida, "
         "huella corrupta antes de deserializar, CSV seguro, IDs repetidos, predicción "
         "real, invalidación al editar, coherencia de servicios, navegación, SHAP, "
         "exclusión de abandonos y borrado de sesión. Ruff y formato se comprueban "

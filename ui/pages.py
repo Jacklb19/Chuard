@@ -49,17 +49,30 @@ def overview(bundle: dict) -> None:
         "Resultados históricos, evidencia y contexto del modelo publicado.",
     )
     test = read_report("reports/evaluation/prueba_final.csv").iloc[0]
+    detected = int(test["true_positives"])
+    false_alerts = int(test["false_positives"])
+    missed = int(test["false_negatives"])
     metrics(
         [
             ("Clientes del dataset", "7.043", "4.225 / 1.409 / 1.409 por partición"),
             ("F1 · prueba final", f"{test['f1']:.3f}", "Clase positiva: abandono"),
-            ("Recall · prueba final", f"{test['recall']:.1%}", "300 de 374 abandonos detectados"),
+            (
+                "Recall · prueba final",
+                f"{test['recall']:.1%}",
+                f"{detected} de {detected + missed} abandonos detectados",
+            ),
             (
                 "ROC-AUC · prueba final",
                 f"{test['roc_auc']:.3f}",
                 "Evaluación guardada · 09 nov 2026",
             ),
         ]
+    )
+    st.caption(
+        f"Con el umbral de revisión del {bundle['decision_threshold']:.0%}, "
+        f"la prueba final registró {detected + false_alerts} alertas: "
+        f"{detected} abandonos detectados y {false_alerts} falsas alertas. "
+        f"Quedaron {missed} abandonos sin detectar."
     )
     left, right = st.columns([1.4, 1], gap="large")
     with left, st.container(border=True):
@@ -110,10 +123,7 @@ def overview(bundle: dict) -> None:
             str(PROJECT_ROOT / "reports/evaluation/matriz_prueba_final_guardada.png"),
             width="stretch",
         )
-        st.write(
-            "745 permanencias y 300 abandonos acertados; 290 falsas alertas y 74 "
-            "abandonos no detectados."
-        )
+        st.write(f"Se clasificaron correctamente {int(test['true_negatives'])} permanencias.")
         st.write(
             f"Accuracy {test['accuracy']:.3f} · Precision {test['precision']:.3f} · "
             f"Brier {test['brier']:.3f} · Log-loss {test['log_loss']:.3f}."

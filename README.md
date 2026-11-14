@@ -2,7 +2,7 @@
 
 Proyecto académico de minería de datos para estimar abandono de clientes de telecomunicaciones, comparar cinco algoritmos y presentar explicaciones y sugerencias de retención.
 
-**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **103 pruebas pasan**; Ruff y formato correctos. La aplicación pública está verificada en [chuard.streamlit.app](https://chuard.streamlit.app/), sin necesidad de iniciar sesión. Datos crudos y documentos privados permanecen fuera de GitHub.
+**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **110 pruebas pasan**; Ruff y formato correctos. La demostración pública publicada está documentada en [chuard.streamlit.app](https://chuard.streamlit.app/). Datos crudos y documentos privados permanecen fuera de GitHub.
 
 ## Entrega académica al docente
 
@@ -10,7 +10,7 @@ Esta lista sigue la especificación del proyecto Chuard; no sustituye una rúbri
 
 | Entregable | Ubicación | Estado comprobado |
 |---|---|---|
-| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 103 pruebas pasan, Ruff y formato correctos |
+| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 110 pruebas pasan, Ruff y formato correctos |
 | Dataset documentado y calidad | [Fuente y descarga](#dataset-y-preparación), [reporte de calidad](reports/data/quality_report.json), [procedencia](reports/data/source_manifest.json) | CSV original obtenido aparte; fuente, huella, esquema, nulos y duplicados documentados |
 | Limpieza, EDA y derivadas | [Notebook 01](notebooks/01_eda_limpieza.ipynb), [ejecución](reports/data/01_eda_limpieza_ejecutado.ipynb), [figuras y tablas](reports/data/) | Ejecutado; nueve figuras basadas solo en entrenamiento |
 | Cinco modelos y evaluación | [Notebook 02](notebooks/02_modelos_evaluacion.ipynb), [ejecución](reports/evaluation/02_modelos_evaluacion_ejecutado.ipynb), [métricas](reports/metricas_modelos.csv), [reproducción](reports/modeling/reproduction_20261110_reanudada/) | Diez candidatos, CV, calibración, umbrales, selección y prueba final guardada |
@@ -76,7 +76,7 @@ Las carteras y sus resultados se conservan en la sesión, sin caché global de d
 
 ### Regenerar el informe
 
-El PDF se construye a partir de reportes guardados, sin entrenar ni evaluar de nuevo la prueba final. En un entorno separado de autoría instala `requirements-report.txt` y ejecuta `python tools/build_report.py`. El generador toma la URL comprobada de `reports/application/deployment.json`; para una publicación distinta usa `--application-url URL`. Revisa visualmente las diez páginas antes de sustituir la entrega.
+El PDF se construye a partir de reportes guardados, sin entrenar ni evaluar de nuevo la prueba final. En un entorno separado de autoría instala `requirements-report.txt` y ejecuta `python tools/build_report.py --output .cache/informe_final_revision.pdf` para revisar una copia. El generador toma la URL comprobada de `reports/application/deployment.json`. Para una publicación distinta usa `--application-url URL`. Revisa visualmente las diez páginas antes de sustituir la entrega.
 
 ## Qué incluye la base
 
@@ -158,9 +158,30 @@ XGBoost sin derivadas, sigmoid mediante CV de cinco folds en entrenamiento (`ens
 | Validación, usada para selección | 0.7658 | 0.5385 | 0.8235 | 0.6512 | 0.8561 | 0.6689 |
 | Prueba final, reporte guardado | 0.7417 | 0.5085 | 0.8021 | 0.6224 | 0.8297 | 0.6230 |
 
-La prueba final fue realizada el **9 de noviembre de 2026**; aquí se verifica y lee su reporte sin reevaluarla. Matriz guardada, filas reales y columnas predichas `[No, Yes]`: `[[745, 290], [74, 300]]`. Se detectaron 300 de los 374 abandonos; hubo 74 falsos negativos y 290 falsos positivos. AP es Average Precision, no el área trapezoidal PR. Las cifras describen este dataset histórico y no garantizan resultados de campañas o predicciones futuras.
+La prueba final fue realizada el **9 de noviembre de 2026** y se consulta desde su reporte guardado. Con umbral 0,25 hubo **590 alertas de revisión**. Se detectaron 300 de los 374 abandonos, se generaron 290 falsas alertas y quedaron 74 abandonos sin detectar. Matriz guardada, filas reales y columnas predichas `[No, Yes]`: `[[745, 290], [74, 300]]`. AP es Average Precision. La probabilidad se estima con perfiles históricos, sin un horizonte futuro validado.
+
+En validación, a sus propios umbrales, XGBoost detectó **29 abandonos más** que Random Forest sin derivadas y generó **66 falsas alertas adicionales**. El mayor recall justificó la elección bajo la regla registrada. Para una campaña, el cupo y los costos de contacto pueden cambiar la elección.
 
 **Trazabilidad:** el manifiesto de particiones se reconstruyó con bytes idénticos a su huella registrada. Los archivos originales detallados de búsqueda/experimento no estaban disponibles. Una reproducción independiente del 10 de noviembre coincide con los diez candidatos en las métricas guardadas, conteos, calibración y umbrales; también coinciden hiperparámetros y los cinco folds del ganador. Sus archivos se identifican como reproducción y no sustituyen el historial original. No se dispone de las probabilidades originales de prueba para recuperar su curva ROC; no se vuelve a usar prueba para producirla.
+
+### Comparación exploratoria con el mismo cupo de contacto
+
+Se fijó el cupo en el **20%** antes de ejecutar la comparación repetida. Los modelos ordenan por probabilidad, se redondea el cupo hacia arriba y los empates conservan el orden de las filas de la partición. En las 1.409 filas de validación registrada, el cupo es 282 y hay 374 abandonos observados. El análisis repetido usa únicamente las 4.225 filas de entrenamiento original, con dos repeticiones de tres folds exteriores estratificados. En cada fold se prueban seis configuraciones con tres folds internos, se eligen por recall al mismo cupo y se calibra con sigmoid dentro del entrenamiento exterior.
+
+| Modelo | Abandonos detectados de 374 (282 contactos) | Falsas alertas | Recall medio ± desviación por fold | Brier medio | Log-loss medio |
+|---|---:|---:|---:|---:|---:|
+| XGBoost sin derivadas | 193 | 89 | 50,98% ± 2,10 pp | 0,1353 | 0,4218 |
+| Random Forest sin derivadas | 194 | 88 | 50,49% ± 1,62 pp | 0,1355 | 0,4198 |
+| Logística con derivadas | 201 | 81 | 51,43% ± 1,54 pp | 0,1352 | 0,4175 |
+
+Las primeras dos columnas de resultados corresponden a validación guardada. Las demás resumen los seis folds del análisis repetido. La desviación entre folds describe variación y los folds comparten filas entre repeticiones. La logística es competitiva con este cupo. El análisis conserva el ganador y el umbral de la entrega. La salida JSON incluye recall, tasa de falsas alertas, probabilidad media y proporción observada por género y condición de adulto mayor. En los tres modelos hubo mayor tasa media de falsas alertas en adultos mayores. La comparación es descriptiva y depende de la composición de cada grupo.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.contact_evaluation
+.\.venv\Scripts\python.exe -m src.contact_evaluation --saved-only
+```
+
+El modo completo ajusta candidatos temporales en memoria. Ambos modos verifican huellas, devuelven solo métricas agregadas y excluyen la prueba final del análisis.
 
 ## Usar la entrega sin reentrenar
 
@@ -218,6 +239,18 @@ resultado = score_customers(clientes, resources.bundle)
 print(resultado[["customerID", "churn_probability", "predicted_churn", "risk_level"]])
 ```
 
+## Revisión de artefactos para una futura publicación
+
+La entrega histórica contiene material por registro. `reports/explain/clientes_muestra.csv` conserva 100 identificadores de la muestra. `shap_values.csv` y `factores_individuales.csv` contienen atribuciones, y `models/best_model.joblib` conserva 100 perfiles de entrenamiento como referencia SHAP, con 19 predictores y sin identificador ni etiqueta en ese fondo. Las probabilidades de validación publicadas también son por fila. La ficha del dataset indica que los archivos pertenecen a los autores originales. La disponibilidad pública de la muestra, por sí sola, deja sin aclarar el permiso de redistribuir el CSV concreto. [Ficha de Telco Customer Churn](https://www.kaggle.com/blastchar/telco-customer-churn/notebooks)
+
+Para revisar resultados nuevos sin incluir valores por fila, generar una copia en una ruta nueva e ignorada. Incluye métricas y gráficas agregadas, con importancia SHAP media por variable. El comando verifica y usa el bundle existente y conserva los archivos científicos de la entrega.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.reporting --aggregate-only --output-dir .cache/revision-publicacion
+```
+
+Si una próxima publicación requiere cambiar la referencia incluida en el modelo, revisar su procedencia y volver a comprobar la estabilidad de las atribuciones y las sugerencias. La salida agregada de arriba se limita a los reportes.
+
 ## Análisis exploratorio reproducible
 
 Con el manifiesto acordado del frente de modelos:
@@ -262,6 +295,12 @@ One-Hot se agrupa por variable original sin perder la suma de contribuciones. La
 Inferencia conecta `validate_customers(..., training_ranges=bundle.get("training_ranges"))`: advierte rangos fuera de entrenamiento sin recortar entradas. Los límites proceden solo del entrenamiento; el umbral de cargos altos 90.1 es una propuesta comercial basada en su Q3. Las bandas 0.35/0.65 siguen siendo convenciones operativas y no se presentan como optimizadas ni como la decisión binaria de umbral 0.25.
 
 El ganador se explica con permutation sobre su probabilidad calibrada completa, referencia de 100 filas y muestra global de 100 clientes de entrenamiento. Se comprobó reconstrucción con error máximo aproximado de `2.11e-15` y consistencia individual/lote. El coste observado para 100 explicaciones en la ejecución verificada fue de unos 49 segundos; no garantiza latencia en otra máquina ni capacidad para lotes de 10.000 clientes. La web limita cada lote a 100 registros y 10 MB. La medición posterior de 100 perfiles ficticios con scoring completo tardó 34,93 segundos en esta máquina; no es una garantía de latencia en Cloud. La evidencia está en `reports/application/benchmark.json`. El lector técnico conserva su límite de 10.000 filas para otros flujos; la interfaz aplica el límite operativo menor de forma explícita.
+
+El benchmark local reproducible compara validación y probabilidad con el flujo completo de cartera. En Windows/Python 3.11.16, con 100 filas construidas a partir del ejemplo ficticio, validación y probabilidad tomaron **0,019 s** (mediana de cinco ejecuciones) y el flujo completo, con SHAP y sugerencias, **17,30 s** con el explicador inicializado. Las probabilidades coincidieron dentro de la tolerancia de la entrega. La medición describe este equipo y estos perfiles. Para mejorar la espera, la alternativa es presentar primero el ranking y calcular SHAP al elegir un cliente, con una exportación completa solicitada explícitamente. Esa alternativa requiere acordar el flujo antes de cambiarlo.
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.benchmark_portfolio
+```
 
 ## Notebooks y ruta de aprendizaje
 

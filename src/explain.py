@@ -411,26 +411,66 @@ def explain_customer(customer_df: pd.DataFrame, bundle: dict) -> list[dict]:
 
 
 def save_explanation_plots(
-    result: ExplanationResult, output_dir: str | Path, *, customer_position: int = 0
+    result: ExplanationResult,
+    output_dir: str | Path,
+    *,
+    customer_position: int = 0,
+    aggregate_only: bool = False,
 ) -> dict:
-    """Gráficos SHAP global/individual y valores íntegros, sin reentrenar."""
+    """Save SHAP figures and optionally keep only population-level aggregates."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    import shap
 
     if not 0 <= customer_position < len(result.values):
         raise ValueError("Cliente fuera del resultado de explicabilidad.")
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
+    unit = "log-odds" if result.scale == "log_odds" else "probabilidad"
+    metadata = {
+        "method": result.method,
+        "scale": result.scale,
+        "explained_output": result.explained_output,
+        "model_scope": result.model_scope,
+        "rows": len(result.values),
+        "causal_effects_proven": False,
+    }
+    if aggregate_only:
+        importance = result.values.abs().mean().nlargest(SHAP_GLOBAL_DISPLAY_FEATURES)
+        figure, axis = plt.subplots(figsize=(9, 6))
+        axis.barh([FEATURE_LABELS[name] for name in importance.index], importance)
+        axis.invert_yaxis()
+        axis.set_title(f"SHAP global agregado — {unit}; n={len(result.values)}")
+        axis.set_xlabel(f"Contribución absoluta media ({unit})")
+        figure.savefig(output / "shap_global.png", dpi=FIGURE_DPI, bbox_inches="tight")
+        plt.close(figure)
+    else:
+        _save_row_level_plots(result, output, customer_position, unit)
+        metadata.update(
+            customer_position=customer_position,
+            base_value=float(result.base_values[customer_position]),
+            explained_value=float(result.explained_values[customer_position]),
+            churn_probability=float(result.probabilities[customer_position]),
+        )
+    (output / "explanation_metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return metadata
+
+
+def _save_row_level_plots(
+    result: ExplanationResult, output: Path, customer_position: int, unit: str
+) -> None:
+    import matplotlib.pyplot as plt
+    import shap
+
     explanation = shap.Explanation(
         values=result.values.to_numpy(),
         base_values=result.base_values,
         data=result.feature_values.map(lambda value: CATEGORY_LABELS.get(value, value)).to_numpy(),
         feature_names=[FEATURE_LABELS[name] for name in result.values.columns],
     )
-    unit = "log-odds" if result.scale == "log_odds" else "probabilidad"
     axis = shap.plots.beeswarm(explanation, max_display=SHAP_GLOBAL_DISPLAY_FEATURES, show=False)
     axis.set_title(f"SHAP global — {unit}; n={len(result.values)}")
     axis.set_xlabel(f"Contribución SHAP ({unit})")
@@ -445,22 +485,6 @@ def save_explanation_plots(
     axis.figure.savefig(output / "shap_individual.png", dpi=FIGURE_DPI, bbox_inches="tight")
     plt.close(axis.figure)
     result.values.to_csv(output / "shap_values.csv", index=False)
-    metadata = {
-        "method": result.method,
-        "scale": result.scale,
-        "explained_output": result.explained_output,
-        "model_scope": result.model_scope,
-        "rows": len(result.values),
-        "customer_position": customer_position,
-        "causal_effects_proven": False,
-        "base_value": float(result.base_values[customer_position]),
-        "explained_value": float(result.explained_values[customer_position]),
-        "churn_probability": float(result.probabilities[customer_position]),
-    }
-    (output / "explanation_metadata.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    return metadata
 
 
 def _translate_shap_axes(figure) -> None:

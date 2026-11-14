@@ -83,7 +83,10 @@ def test_corrupted_inputs_fail_before_joblib_load(tmp_path, monkeypatch):
         load_frozen_resources(data_path=data, model_manifest=manifest)
 
 
-def test_reports_do_not_train_or_reevaluate_reserved_test(synthetic_data, tmp_path, monkeypatch):
+@pytest.mark.parametrize("aggregate_only", [False, True])
+def test_reports_do_not_train_or_reevaluate_reserved_test(
+    synthetic_data, tmp_path, monkeypatch, aggregate_only
+):
     training, validation = synthetic_data.iloc[:40], synthetic_data.iloc[40:]
     estimator = make_pipeline().fit(
         training.loc[:, list(FEATURE_COLUMNS)], training.Churn.map({"No": 0, "Yes": 1})
@@ -146,14 +149,29 @@ def test_reports_do_not_train_or_reevaluate_reserved_test(synthetic_data, tmp_pa
         saved_test,
     )
     output = tmp_path / "evaluation"
+    explanation_dir = tmp_path / "explain"
     result = generate_frozen_reports(
-        resources, evaluation_dir=output, explanation_dir=tmp_path / "explain", global_rows=2
+        resources,
+        evaluation_dir=output,
+        explanation_dir=explanation_dir,
+        global_rows=2,
+        aggregate_only=aggregate_only,
     )
     assert result["validation_reproduced"] is True
     assert result["test_reevaluated"] is False
     assert result["shap_max_reconstruction_error"] < 1e-6
     assert (output / "matriz_prueba_final_guardada.png").is_file()
     assert not (output / "roc_prueba.png").exists()
+    assert (output / "probabilidades_validacion_ganador.csv").exists() is not aggregate_only
+    assert (explanation_dir / "shap_global.png").is_file()
+    for name in (
+        "clientes_muestra.csv",
+        "factores_individuales.csv",
+        "shap_values.csv",
+        "shap_individual.png",
+    ):
+        assert (explanation_dir / name).exists() is not aggregate_only
+    assert ("churn_probability" in result["shap"]) is not aggregate_only
 
 
 def test_reproduction_reports_mismatch_without_hiding_it():

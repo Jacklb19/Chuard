@@ -52,12 +52,18 @@ def result_card(row: pd.Series, bundle: dict) -> None:
         f'<div class="risk-tag" style="color:{color}">Riesgo {escape(risk.lower())}</div>'
     )
     st.progress(probability)
-    prediction = "Abandono" if row["predicted_churn"] else "Permanencia"
-    st.write(f"**Decisión binaria:** {prediction} · umbral {bundle['decision_threshold']:.0%}")
+    threshold = bundle["decision_threshold"]
+    alert = "Alerta de revisión" if row["predicted_churn"] else "Sin alerta de revisión"
+    st.write(f"**{alert}** · umbral {threshold:.0%}")
+    st.caption(
+        "El porcentaje es una estimación basada en perfiles de la muestra histórica, "
+        "sin un plazo futuro validado. Una alerta indica a quién revisar."
+    )
     st.caption(
         f"Bandas operativas: bajo < {bundle['risk_limits']['medium']:.0%}; "
         f"medio < {bundle['risk_limits']['high']:.0%}; alto desde "
-        f"{bundle['risk_limits']['high']:.0%}. No equivalen al umbral de decisión."
+        f"{bundle['risk_limits']['high']:.0%}. La alerta depende del umbral de revisión y "
+        "puede aparecer con riesgo bajo."
     )
     st.divider()
     st.subheader("Qué influyó en este resultado")
