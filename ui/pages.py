@@ -17,12 +17,10 @@ from src.application import (
 )
 from src.config import PROJECT_ROOT
 from src.data import read_customer_csv
-from src.explain import get_explanation_service
-from src.inference import score_customers
+from src.inference import score_customer_risks, score_customers
 from src.schema import (
     CATEGORIES,
     CATEGORY_LABELS,
-    FEATURE_COLUMNS,
     FEATURE_LABELS,
     INTERNET_FIELDS,
     InputValidationError,
@@ -35,6 +33,7 @@ from ui.components import (
     portfolio_charts,
     result_card,
 )
+from ui.portfolio import clear_portfolio_results, explained_customer, show_complete_export
 from ui.theme import ORANGE, PINE
 
 
@@ -241,8 +240,7 @@ def prediction(bundle: dict) -> None:
             result_card(scored.iloc[0], bundle)
             show_warnings(scored)
             with st.expander("Sugerencias para revisión humana"):
-                for recommendation in scored.iloc[0]["recommendations"]:
-                    st.write(f"• {recommendation}")
+                show_recommendations(scored.iloc[0])
             st.download_button(
                 "Descargar resultado CSV",
                 export_customers(scored),
@@ -264,7 +262,8 @@ def prediction(bundle: dict) -> None:
 def replace_source(payload: bytes, source_name: str) -> None:
     digest = hashlib.sha256(payload).hexdigest()
     if st.session_state.get("source_digest") != digest:
-        for key in ("scored", "source", "selected_row", "local_explanation", "individual_result"):
+        clear_portfolio_results()
+        for key in ("source", "individual_result"):
             st.session_state.pop(key, None)
         st.session_state.source_digest = digest
         st.session_state.source_name = source_name
@@ -281,13 +280,11 @@ def upload_changed() -> None:
     """An explicit removal clears results; navigating between pages does not."""
     upload = st.session_state.get("customer_upload")
     if upload is None:
+        clear_portfolio_results()
         for key in (
             "source",
-            "scored",
             "source_digest",
             "source_error",
-            "selected_row",
-            "local_explanation",
             "last_upload_digest",
         ):
             st.session_state.pop(key, None)
@@ -297,8 +294,7 @@ def portfolio(bundle: dict) -> None:
     page_header(
         "Cartera CSV",
         "Una cartera, prioridades claras.",
-        "Carga registros, revisa los errores y calcula resultados con explicaciones "
-        "para cada cliente.",
+        "Ordena la cartera por riesgo estimado y selecciona un cliente para explicar su resultado.",
     )
     with st.container(border=True):
         st.caption(
@@ -340,12 +336,12 @@ def portfolio(bundle: dict) -> None:
                 f"{len(st.session_state.source)} registros válidos."
             )
             if st.button("Analizar cartera", type="primary", width="stretch"):
-                st.session_state.pop("scored", None)
+                clear_portfolio_results()
                 try:
-                    with st.spinner(
-                        "Calculando probabilidad, SHAP y recomendaciones de cada registro…"
-                    ):
-                        st.session_state.scored = score_customers(st.session_state.source, bundle)
+                    with st.spinner("Calculando el riesgo de la cartera…"):
+                        st.session_state.scored = score_customer_risks(
+                            st.session_state.source, bundle
+                        )
                 except (ValueError, RuntimeError) as error:
                     st.error(f"No se pudo completar el lote: {error}")
     if "scored" not in st.session_state:
@@ -374,29 +370,45 @@ def portfolio(bundle: dict) -> None:
             ),
         ]
     )
-    view = filtered_view(scored, "portfolio")
+    view = filtered_view(scored, "portfolio").sort_values(
+        "churn_probability", ascending=False, kind="stable"
+    )
     if view.empty:
         st.info("No hay clientes que coincidan con esos filtros.")
         return
     portfolio_charts(view)
     st.subheader("Detalle de clientes")
-    selection = customer_table(
-        view,
-        key=f"portfolio_table_{frame_fingerprint(view[['customerID']])}_{st.session_state.source_digest}",
-    )
-    if selection.selection.rows:
-        st.session_state.selected_row = int(view.index[selection.selection.rows[0]])
-    st.download_button(
-        "Exportar resultados filtrados",
-        export_customers(view),
-        "chuard_cartera.csv",
-        "text/csv",
-        on_click="ignore",
-    )
-    st.caption(
-        "Selecciona una fila para usarla en Explicabilidad. Los identificadores "
-        "repetidos conservan su posición original."
-    )
+    st.caption("Selecciona una fila para consultar su explicación y sus sugerencias.")
+    selected = select_portfolio_row(view, "portfolio")
+    if selected is not None:
+        details = explained_customer(view, selected, bundle)
+        if details is not None:
+            row, _ = details
+            with st.container(border=True):
+                st.subheader(f"Cliente {row['customerID']} · fila {selected + 1}")
+                result_card(row, bundle)
+                with st.expander("Sugerencias para revisión humana"):
+                    show_recommendations(row)
+    show_complete_export(view, bundle, key="portfolio", filename="chuard_cartera.csv")
+
+
+def select_portfolio_row(view: pd.DataFrame, key: str) -> int | None:
+    revision = st.session_state.portfolio_revision
+    fingerprint = frame_fingerprint(view[["customerID"]])
+    selection = customer_table(view, key=f"{key}_table_{revision}_{fingerprint}")
+    if not selection.selection.rows:
+        return None
+    selected = int(view.index[selection.selection.rows[0]])
+    st.session_state.selected_row = selected
+    return selected
+
+
+def show_recommendations(row: pd.Series) -> None:
+    if row["recommendations"]:
+        for recommendation in row["recommendations"]:
+            st.write(f"• {recommendation}")
+    else:
+        st.caption("Este perfil no activó ninguna regla de retención.")
 
 
 def filtered_view(scored: pd.DataFrame, key: str, *, active_only: bool = False) -> pd.DataFrame:
@@ -465,25 +477,21 @@ def explanation(bundle: dict) -> None:
         return
     scored = st.session_state.scored
     row_ids = list(scored.index)
-    initial = st.session_state.get("selected_row", row_ids[0])
+    initial = st.session_state.get("selected_row")
     selected = st.selectbox(
         "Cliente a explicar",
         row_ids,
-        index=row_ids.index(initial) if initial in row_ids else 0,
+        index=row_ids.index(initial) if initial in row_ids else None,
+        placeholder="Selecciona un cliente",
         format_func=lambda index: f"{scored.loc[index, 'customerID']} · fila {index + 1}",
-        key=f"explain_customer_{st.session_state.source_digest}_{initial}",
+        key=f"explain_customer_{st.session_state.portfolio_revision}_{initial}",
     )
-    row = scored.loc[selected]
-    cache_key = (st.session_state.source_digest, selected)
-    cached = st.session_state.get("local_explanation")
-    if cached is None or cached[0] != cache_key:
-        with st.spinner("Calculando la explicación completa de este cliente…"):
-            result = get_explanation_service(bundle).explain(
-                scored.loc[[selected], list(FEATURE_COLUMNS)]
-            )
-        st.session_state.local_explanation = (cache_key, result)
-    else:
-        result = cached[1]
+    if selected is None:
+        return
+    details = explained_customer(scored, selected, bundle)
+    if details is None:
+        return
+    row, result = details
     left, right = st.columns([1.5, 1])
     with left, st.container(border=True):
         st.subheader("Contribuciones individuales")
@@ -551,26 +559,17 @@ def retention(bundle: dict) -> None:
     if view.empty:
         st.info("No hay clientes elegibles con estos filtros.")
         return
-    selection = customer_table(
-        view,
-        key=f"retention_table_{frame_fingerprint(view[['customerID']])}_{st.session_state.source_digest}",
-    )
-    selected_position = selection.selection.rows[0] if selection.selection.rows else 0
-    row = view.iloc[selected_position]
-    with st.container(border=True):
-        st.subheader(
-            f"Sugerencias para {row['customerID']} · fila {view.index[selected_position] + 1}"
-        )
-        for recommendation in row["recommendations"]:
-            st.write(f"• {recommendation}")
-        st.caption(
-            "Revisar viabilidad, consentimiento, costos y equidad antes de una acción "
-            "comercial. Género y edad no se usan para asignar beneficios."
-        )
-    st.download_button(
-        "Exportar lista priorizada",
-        export_customers(view),
-        "chuard_retencion.csv",
-        "text/csv",
-        on_click="ignore",
-    )
+    st.caption("Selecciona una fila para consultar las sugerencias de retención.")
+    selected = select_portfolio_row(view, "retention")
+    if selected is not None:
+        details = explained_customer(view, selected, bundle)
+        if details is not None:
+            row, _ = details
+            with st.container(border=True):
+                st.subheader(f"Sugerencias para {row['customerID']} · fila {selected + 1}")
+                show_recommendations(row)
+                st.caption(
+                    "Revisar viabilidad, consentimiento, costos y equidad antes de una acción "
+                    "comercial. Género y edad no se usan para asignar beneficios."
+                )
+    show_complete_export(view, bundle, key="retention", filename="chuard_retencion.csv")

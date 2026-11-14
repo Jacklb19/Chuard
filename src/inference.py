@@ -1,5 +1,6 @@
 """Inferencia sin fit: valida, puntúa y explica con el bundle congelado del proyecto."""
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import joblib
@@ -54,7 +55,8 @@ def load_model_bundle(path: str) -> dict:
     return bundle
 
 
-def score_customers(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
+def score_customer_risks(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
+    """Score validated profiles without calculating explanations or recommendations."""
     validate_model_bundle(bundle)
     # Rangos aprendidos solo en entrenamiento: advierten, nunca recortan entradas.
     validated = validate_customers(df, training_ranges=bundle.get("training_ranges"))
@@ -91,18 +93,38 @@ def score_customers(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
     output["priority_score"] = probability * output["MonthlyCharges"]
     if not np.isfinite(output["priority_score"]).all():
         raise ValueError("La exposición mensual no es finita.")
+    output.attrs["validation_warnings"] = validated.warnings
+    return output
+
+
+def complete_customer_scores(
+    risks: pd.DataFrame,
+    bundle: dict,
+    *,
+    factors_by_row: Mapping[int, list[dict]] | None = None,
+) -> pd.DataFrame:
+    """Add explanations and recommendations to the output of score_customer_risks."""
+    available_factors = factors_by_row or {}
+    output = risks.copy()
     factors, recommendations = [], []
-    for position in range(len(data)):
-        customer_factors = explain_customer(data.iloc[[position]], bundle)
+    for row_id, row in risks.iterrows():
+        if row_id in available_factors:
+            customer_factors = available_factors[row_id]
+        else:
+            customer_factors = explain_customer(risks.loc[[row_id], FEATURE_COLUMNS], bundle)
         factors.append(customer_factors)
         recommendations.append(
             recommend_retention(
-                output.iloc[position].to_dict(),
+                row.to_dict(),
                 customer_factors,
                 context=bundle.get("recommendation_context"),
             )
         )
     output["top_factors"] = factors
     output["recommendations"] = recommendations
-    output.attrs["validation_warnings"] = validated.warnings
     return output
+
+
+def score_customers(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
+    """Return the full inference result, including SHAP factors and recommendations."""
+    return complete_customer_scores(score_customer_risks(df, bundle), bundle)

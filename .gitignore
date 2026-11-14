@@ -18,6 +18,10 @@ Thumbs.db
 .vscode/
 
 # Secretos y configuración personal
+# Excluir directorios ocultos de trabajo locales y permitir la configuración compartida.
+/.*/
+!/.github/
+!/.streamlit/
 .env
 .env.*
 !.env.example
@@ -53,8 +57,6 @@ kaggle.json
 !/README.md
 /docs/
 /entrega_equipo/
-/.agents/
-/.codex/
 # Notebooks nuevos se revisan antes de publicar; excepciones académicas al final.
 /notebooks/**
 

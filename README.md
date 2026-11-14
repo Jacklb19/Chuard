@@ -2,7 +2,7 @@
 
 Proyecto académico de minería de datos para estimar abandono de clientes de telecomunicaciones, comparar cinco algoritmos y presentar explicaciones y sugerencias de retención.
 
-**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **110 pruebas pasan**; Ruff y formato correctos. La demostración pública publicada está documentada en [chuard.streamlit.app](https://chuard.streamlit.app/). Datos crudos y documentos privados permanecen fuera de GitHub.
+**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **111 pruebas pasan**; Ruff y formato correctos. La demostración pública publicada está documentada en [chuard.streamlit.app](https://chuard.streamlit.app/). Datos crudos y documentos privados permanecen fuera de GitHub.
 
 ## Entrega académica al docente
 
@@ -10,7 +10,7 @@ Esta lista sigue la especificación del proyecto Chuard; no sustituye una rúbri
 
 | Entregable | Ubicación | Estado comprobado |
 |---|---|---|
-| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 110 pruebas pasan, Ruff y formato correctos |
+| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 111 pruebas pasan, Ruff y formato correctos |
 | Dataset documentado y calidad | [Fuente y descarga](#dataset-y-preparación), [reporte de calidad](reports/data/quality_report.json), [procedencia](reports/data/source_manifest.json) | CSV original obtenido aparte; fuente, huella, esquema, nulos y duplicados documentados |
 | Limpieza, EDA y derivadas | [Notebook 01](notebooks/01_eda_limpieza.ipynb), [ejecución](reports/data/01_eda_limpieza_ejecutado.ipynb), [figuras y tablas](reports/data/) | Ejecutado; nueve figuras basadas solo en entrenamiento |
 | Cinco modelos y evaluación | [Notebook 02](notebooks/02_modelos_evaluacion.ipynb), [ejecución](reports/evaluation/02_modelos_evaluacion_ejecutado.ipynb), [métricas](reports/metricas_modelos.csv), [reproducción](reports/modeling/reproduction_20261110_reanudada/) | Diez candidatos, CV, calibración, umbrales, selección y prueba final guardada |
@@ -53,13 +53,15 @@ Abre la dirección local que indique Streamlit. Las cinco secciones son:
 
 - **Resumen:** métricas históricas, contratos, diez candidatos de validación y matriz final guardada.
 - **Predicción:** formulario de 19 variables; probabilidad real, decisión binaria, banda, cinco factores SHAP y exportación. Editar un dato invalida el resultado anterior. Los valores iniciales son ficticios.
-- **Cartera CSV:** UTF-8 con coma, hasta **100 registros y 10 MB**; valida el lote completo, calcula todas las explicaciones, muestra distribuciones y segmentos, permite buscar, filtrar por riesgo/contrato/internet y exportar. Hay un [CSV ficticio](examples/clientes_ejemplo.csv) descargable desde la web.
+- **Cartera CSV:** UTF-8 con coma, hasta **100 registros y 10 MB**. Valida el lote y muestra primero el ranking por probabilidad, con búsqueda y filtros por riesgo, contrato e internet. Seleccionar una fila calcula sus factores SHAP y sugerencias. Hay un [CSV ficticio](examples/clientes_ejemplo.csv) descargable desde la web.
 - **Explicabilidad:** SHAP global sobre entrenamiento y contribuciones completas del cliente seleccionado por su posición técnica, incluso con IDs repetidos.
-- **Retención:** prioridad `probabilidad × MonthlyCharges`, recomendaciones y exportación. Con `Churn`, excluye los `Yes`; sin esa columna, advierte que se presupone una cartera activa.
+- **Retención:** ordena por `probabilidad × MonthlyCharges` y calcula las sugerencias al seleccionar una fila. Con `Churn`, excluye los `Yes`; sin esa columna, advierte que se presupone una cartera activa.
 
 El umbral **0.25** produce la decisión binaria. Las bandas **0.35/0.65** son convenciones operativas y no equivalen a esa decisión. La exposición usa unidades del dataset, sin moneda confirmada; no es pérdida demostrada.
 
-Las carteras y sus resultados se conservan en la sesión, sin caché global de datos de usuarios ni escritura en disco. El botón **Borrar datos de esta sesión** los elimina. Cambiar la fuente invalida los resultados previos incluso si el archivo nuevo es inválido. Las exportaciones conservan el orden, codifican listas como JSON y neutralizan fórmulas de hoja de cálculo en texto. El modelo compartido se verifica por SHA-256 **antes** de abrir Joblib y exige las versiones de sus siete bibliotecas; para servir la web permite parches de Python 3.11. La reproducción científica mantiene la exigencia exacta 3.11.16. No se aceptan modelos subidos por usuarios y la aplicación nunca entrena.
+En Cartera y Retención, **Exportar CSV completo** calcula los factores y sugerencias pendientes de la vista filtrada. Después se habilita **Descargar CSV completo**. El archivo respeta el orden de la vista, conserva las columnas de inferencia, codifica listas como JSON y neutraliza fórmulas de hoja de cálculo en texto. Cambiar los filtros requiere preparar el CSV de la nueva selección.
+
+Las carteras, explicaciones y exportaciones preparadas se conservan en la sesión, sin caché global de datos de usuarios ni escritura en disco. **Borrar datos de esta sesión** las elimina. Cambiar la fuente invalida la cartera anterior incluso si el archivo nuevo es inválido. El modelo compartido se verifica por SHA-256 **antes** de abrir Joblib y exige las versiones de sus siete bibliotecas; para servir la web permite parches de Python 3.11. La reproducción científica mantiene la exigencia exacta 3.11.16. No se aceptan modelos subidos por usuarios y la aplicación nunca entrena.
 
 ### Publicar en Streamlit Community Cloud
 
@@ -69,7 +71,7 @@ Las carteras y sus resultados se conservan en la sesión, sin caché global de d
 
 1. Mostrar Resumen y distinguir validación de prueba final guardada.
 2. En Predicción, calcular el perfil ficticio inicial y explicar probabilidad, bandas y factores. Cambiar un dato para mostrar que desaparece el resultado anterior.
-3. En Cartera CSV, pulsar **Probar con datos ficticios** y **Analizar cartera**; filtrar, seleccionar una fila y exportar resultados.
+3. En Cartera CSV, pulsar **Probar con datos ficticios** y **Analizar cartera**. Revisar el ranking, filtrar y seleccionar una fila. Pulsar **Exportar CSV completo** y luego descargarlo.
 4. En Explicabilidad, revisar Global y Cliente; comprobar referencia más contribuciones y explicar que SHAP no demuestra causalidad.
 5. En Retención, mostrar orden por exposición y sugerencias. **DEMO-006**, etiquetado `Churn=Yes`, queda excluido.
 6. Borrar los datos de sesión y presentar notebooks, PDF y repositorio. No usar información personal en la demostración pública.
@@ -296,7 +298,9 @@ Inferencia conecta `validate_customers(..., training_ranges=bundle.get("training
 
 El ganador se explica con permutation sobre su probabilidad calibrada completa, referencia de 100 filas y muestra global de 100 clientes de entrenamiento. Se comprobó reconstrucción con error máximo aproximado de `2.11e-15` y consistencia individual/lote. El coste observado para 100 explicaciones en la ejecución verificada fue de unos 49 segundos; no garantiza latencia en otra máquina ni capacidad para lotes de 10.000 clientes. La web limita cada lote a 100 registros y 10 MB. La medición posterior de 100 perfiles ficticios con scoring completo tardó 34,93 segundos en esta máquina; no es una garantía de latencia en Cloud. La evidencia está en `reports/application/benchmark.json`. El lector técnico conserva su límite de 10.000 filas para otros flujos; la interfaz aplica el límite operativo menor de forma explícita.
 
-El benchmark local reproducible compara validación y probabilidad con el flujo completo de cartera. En Windows/Python 3.11.16, con 100 filas construidas a partir del ejemplo ficticio, validación y probabilidad tomaron **0,019 s** (mediana de cinco ejecuciones) y el flujo completo, con SHAP y sugerencias, **17,30 s** con el explicador inicializado. Las probabilidades coincidieron dentro de la tolerancia de la entrega. La medición describe este equipo y estos perfiles. Para mejorar la espera, la alternativa es presentar primero el ranking y calcular SHAP al elegir un cliente, con una exportación completa solicitada explícitamente. Esa alternativa requiere acordar el flujo antes de cambiarlo.
+El benchmark local reproducible compara el cálculo de riesgo que usa el ranking con la inferencia completa. Comprueba que ambos devuelvan las mismas probabilidades dentro de la tolerancia de la entrega. El ranking usa `score_customer_risks`; la inferencia completa sigue disponible con `score_customers`. La web calcula SHAP bajo demanda y reutiliza las explicaciones por posición técnica durante la sesión.
+
+En Windows/Python 3.11.16, para 100 filas del ejemplo ficticio, el cálculo de riesgo tomó **0,027 s** (mediana de cinco ejecuciones) y la inferencia completa tomó **16,30 s** con el explicador inicializado. Son tiempos de cómputo local, sin carga del navegador ni tiempo de red.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.benchmark_portfolio

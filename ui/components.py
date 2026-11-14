@@ -83,10 +83,8 @@ def customer_table(frame: pd.DataFrame, *, key: str):
         "churn_probability",
         "risk_level",
         "priority_score",
-        "recommendations",
     ]
     display = frame.loc[:, columns].copy()
-    display["recommendations"] = display["recommendations"].map(lambda items: " · ".join(items))
     display["Contract"] = display["Contract"].map(CATEGORY_LABELS)
     return st.dataframe(
         display,
@@ -99,7 +97,6 @@ def customer_table(frame: pd.DataFrame, *, key: str):
             "customerID": st.column_config.TextColumn("Cliente"),
             "tenure": "Antigüedad (meses)",
             "Contract": "Contrato",
-            "recommendations": st.column_config.TextColumn("Sugerencias", width="large"),
             "churn_probability": st.column_config.NumberColumn("P. abandono", format="percent"),
             "risk_level": "Riesgo",
             "MonthlyCharges": st.column_config.NumberColumn("Cargo mensual", format="%.2f"),

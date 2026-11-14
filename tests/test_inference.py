@@ -65,8 +65,34 @@ def test_training_ranges_from_bundle_warn_without_clipping(customer, monkeypatch
 
 
 def test_scoring_does_not_silently_fake_explanations(customer_frame):
+    risks = inference.score_customer_risks(customer_frame, synthetic_bundle())
+    assert risks.loc[0, "churn_probability"] == 0.7
+    assert "top_factors" not in risks
+    assert "recommendations" not in risks
     with pytest.raises(NotImplementedError, match="SHAP"):
         inference.score_customers(customer_frame, synthetic_bundle())
+
+
+def test_completion_preserves_row_order_and_reuses_factors_for_duplicate_ids(customer, monkeypatch):
+    bundle = synthetic_bundle()
+    profiles = pd.DataFrame(
+        [{**customer, "customerID": "duplicado", "tenure": age} for age in (3, 12)]
+    )
+    risks = inference.score_customer_risks(profiles, bundle).iloc[::-1]
+    explained = []
+
+    def explain(row, _bundle):
+        explained.append(row.index[0])
+        return []
+
+    monkeypatch.setattr(inference, "explain_customer", explain)
+    completed = inference.complete_customer_scores(risks, bundle, factors_by_row={1: []})
+    assert explained == [0]
+    assert completed.index.tolist() == [1, 0]
+    assert completed["top_factors"].tolist() == [[], []]
+    assert completed.loc[1, "recommendations"] == []
+    assert completed.loc[0, "recommendations"]
+    assert "top_factors" not in risks
 
 
 def test_bundle_validation_and_missing_artifact(tmp_path):

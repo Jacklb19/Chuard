@@ -396,8 +396,8 @@ def build_report(destination: Path, application_url: str | None) -> None:
             ],
             [
                 "Cartera CSV",
-                "Carga UTF-8/coma, validación completa, cálculo por cliente, "
-                "filtros, búsqueda, selección de fila y exportación.",
+                "Carga UTF-8/coma, validación y ranking por riesgo. "
+                "SHAP al seleccionar una fila y exportación completa de la vista filtrada.",
             ],
             [
                 "Explicabilidad",
@@ -406,7 +406,7 @@ def build_report(destination: Path, application_url: str | None) -> None:
             ],
             [
                 "Retención",
-                "Lista ordenada por exposición, sugerencias y exportación. "
+                "Lista ordenada por exposición, sugerencias al seleccionar y exportación. "
                 "Si existe Churn se incluyen solo activos Churn=No.",
             ],
         ],
@@ -428,10 +428,10 @@ def build_report(destination: Path, application_url: str | None) -> None:
         "credenciales ni datos personales en los ejemplos."
     )
     paragraph(
-        "<b>Capacidad medida.</b> Límite web: 100 registros y 10 MB. Un lote local "
-        "de 100 perfiles ficticios con probabilidad, SHAP y recomendaciones tardó "
-        "34,93 segundos en Windows/Python 3.11.16. No es una cifra de Streamlit "
-        "Cloud ni una garantía de latencia; el tiempo depende del servidor y los datos."
+        "<b>Capacidad medida.</b> Límite web: 100 registros y 10 MB. En un lote de "
+        "100 filas del ejemplo ficticio, el cálculo de riesgo tardó 0,027 s (mediana "
+        "de cinco ejecuciones) y la inferencia completa 16,30 s con SHAP inicializado. "
+        "La medición se hizo en Windows/Python 3.11.16 y excluye navegador y red."
     )
 
     section("08", "La aplicación en funcionamiento")
@@ -492,8 +492,8 @@ def build_report(destination: Path, application_url: str | None) -> None:
         "validación y prueba final.<br/>"
         "2. Predicción: calcular el perfil ficticio inicial y explicar SHAP, "
         "umbral binario y bandas; editar un dato para mostrar la invalidación.<br/>"
-        "3. Cartera CSV: probar los seis perfiles ficticios y analizar; filtrar "
-        "y exportar. El CSV de ejemplo se descarga desde la misma pantalla.<br/>"
+        "3. Cartera CSV: probar los seis perfiles ficticios, filtrar el ranking "
+        "y seleccionar una fila. Preparar y descargar el CSV completo.<br/>"
         "4. Explicabilidad: mostrar global y cliente, verificar referencia más "
         "contribuciones y aclarar que no es causalidad.<br/>"
         "5. Retención: verificar orden por exposición y que DEMO-006, "
