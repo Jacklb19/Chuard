@@ -10,6 +10,7 @@ from ui.theme import apply_theme
 
 NAVIGATION = {
     "overview": ("Resumen", "dashboard"),
+    "analysis": ("Análisis del proyecto", "insights"),
     "prediction": ("Predicción", "person_search"),
     "portfolio": ("Cartera CSV", "table_view"),
     "explanation": ("Explicabilidad", "analytics"),

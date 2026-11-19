@@ -24,6 +24,23 @@ def app():
     return instance
 
 
+def test_project_analysis_loads_saved_results_and_explains_a_fictitious_profile(app):
+    app.switch_page("ui/views/analysis.py").run()
+    assert not app.exception
+    assert not app.error
+    assert len(app.selectbox[0].options) == 9
+    assert len(app.dataframe[0].value) == 10
+    assert any("**300** abandonos detectados" in item.value for item in app.markdown)
+    assert "analysis_example" not in app.session_state
+
+    click_label(app, "Calcular explicación del ejemplo")
+    assert not app.error
+    row, _ = app.session_state["analysis_example"]
+    assert row.customerID == "DEMO-001"
+    assert row.top_factors
+    assert any("Alerta de revisión" in item.value for item in app.markdown)
+
+
 def test_individual_prediction_is_invalidated_on_edit_and_services_stay_coherent(app):
     app.switch_page("ui/views/prediction.py").run()
     click_label(app, "Calcular predicción")

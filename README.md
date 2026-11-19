@@ -2,7 +2,7 @@
 
 Proyecto académico de minería de datos para estimar abandono de clientes de telecomunicaciones, comparar cinco algoritmos y presentar explicaciones y sugerencias de retención.
 
-**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **111 pruebas pasan**; Ruff y formato correctos. La demostración pública publicada está documentada en [chuard.streamlit.app](https://chuard.streamlit.app/). Datos crudos y documentos privados permanecen fuera de GitHub.
+**Estado:** aplicación Streamlit implementada e integrada con datos, EDA, entrenamiento, evaluación, inferencia, SHAP y retención. Ganador verificado XGBoost sin derivadas, calibrado sigmoid, versión 1.0.0 y umbral 0.25. Se incluyen tres notebooks con sus ejecuciones, resultados científicos e informe final PDF. **112 pruebas pasan**; Ruff y formato correctos. La demostración pública publicada está documentada en [chuard.streamlit.app](https://chuard.streamlit.app/). Datos crudos y documentos privados permanecen fuera de GitHub.
 
 ## Entrega académica al docente
 
@@ -10,7 +10,7 @@ Esta lista sigue la especificación del proyecto Chuard; no sustituye una rúbri
 
 | Entregable | Ubicación | Estado comprobado |
 |---|---|---|
-| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 111 pruebas pasan, Ruff y formato correctos |
+| Código, dependencias y pruebas | [`src/`](src/), [`tests/`](tests/), `requirements*.txt` | Implementados; 112 pruebas pasan, Ruff y formato correctos |
 | Dataset documentado y calidad | [Fuente y descarga](#dataset-y-preparación), [reporte de calidad](reports/data/quality_report.json), [procedencia](reports/data/source_manifest.json) | CSV original obtenido aparte; fuente, huella, esquema, nulos y duplicados documentados |
 | Limpieza, EDA y derivadas | [Notebook 01](notebooks/01_eda_limpieza.ipynb), [ejecución](reports/data/01_eda_limpieza_ejecutado.ipynb), [figuras y tablas](reports/data/) | Ejecutado; nueve figuras basadas solo en entrenamiento |
 | Cinco modelos y evaluación | [Notebook 02](notebooks/02_modelos_evaluacion.ipynb), [ejecución](reports/evaluation/02_modelos_evaluacion_ejecutado.ipynb), [métricas](reports/metricas_modelos.csv), [reproducción](reports/modeling/reproduction_20261110_reanudada/) | Diez candidatos, CV, calibración, umbrales, selección y prueba final guardada |
@@ -49,9 +49,12 @@ No necesitas descargar el CSV crudo para usar la web: el modelo y los reportes p
 .venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Abre la dirección local que indique Streamlit. Las cinco secciones son:
+Abre la dirección local que indique Streamlit. Las seis secciones son:
 
 - **Resumen:** métricas históricas, contratos, diez candidatos de validación y matriz final guardada.
+- **Análisis del proyecto:** estudio de abandono con hallazgos de limpieza, nueve gráficas de
+  entrenamiento, metodología, comparación de candidatos, prueba final y explicaciones SHAP.
+  Incluye una predicción ficticia para recorrer el resultado desde la misma página.
 - **Predicción:** formulario de 19 variables; probabilidad real, decisión binaria, banda, cinco factores SHAP y exportación. Editar un dato invalida el resultado anterior. Los valores iniciales son ficticios.
 - **Cartera CSV:** UTF-8 con coma, hasta **100 registros y 10 MB**. Valida el lote y muestra primero el ranking por probabilidad, con búsqueda y filtros por riesgo, contrato e internet. Seleccionar una fila calcula sus factores SHAP y sugerencias. Hay un [CSV ficticio](examples/clientes_ejemplo.csv) descargable desde la web.
 - **Explicabilidad:** SHAP global sobre entrenamiento y contribuciones completas del cliente seleccionado por su posición técnica, incluso con IDs repetidos.
